@@ -25,6 +25,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import re
 import sys
@@ -124,16 +125,64 @@ def is_placeholder_match(text: str, start: int, end: int) -> bool:
     return bool(PLACEHOLDER_HINTS.search(match_context(text, start, end)))
 
 
+# Date / date-time stamp shapes that can resemble PAN-length digit runs. Each
+# shape is anchored and every component is range-checked, so a stamp only
+# excuses a candidate when it parses as a real calendar date and clock time.
+_DATE_ONLY_RE = re.compile(
+    r"(?P<y1>(?:19|20)\d{2})[-/](?P<m1>\d{1,2})[-/](?P<d1>\d{1,2})"
+    r"(?:[-–—](?P<y2>(?:19|20)\d{2})[-/](?P<m2>\d{1,2})[-/](?P<d2>\d{1,2}))?"
+)
+_DATE_TIME_RE = re.compile(
+    r"(?P<y>(?:19|20)\d{2})"
+    r"(?:(?P<m>\d{2})(?P<d>\d{2})|[-/](?P<m2>\d{1,2})[-/](?P<d2>\d{1,2}))"
+    r"[-_T]?"
+    r"(?P<H>\d{2}):?(?P<Mi>\d{2}):?(?P<S>\d{2})"
+)
+
+
+def _valid_calendar_date(year: str, month: str, day: str) -> bool:
+    try:
+        datetime.date(int(year), int(month), int(day))
+    except ValueError:
+        return False
+    return True
+
+
+def _valid_clock_time(hour: str, minute: str, second: str) -> bool:
+    return int(hour) < 24 and int(minute) < 60 and int(second) < 60
+
+
 def looks_like_date_sequence(raw: str) -> bool:
-    """Recognize common date/date-range strings that can resemble PAN-length data."""
+    """Recognize real date and date-time stamps that can resemble PAN data.
+
+    Covers ISO dates, date ranges, and download stamps that append a clock time
+    to a compact or ISO date (for example ``20260915-220103``). A candidate is
+    only excused when every component is a real calendar date and clock time, so
+    arbitrary 13-19 digit runs, including card-like ones, are still reported.
+    """
     compact = re.sub(r"\s+", "", raw.strip(" -"))
-    return bool(
-        re.fullmatch(
-            r"(?:19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}"
-            r"(?:[-–—](?:19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2})?",
-            compact,
+    if not compact:
+        return False
+
+    date_only = _DATE_ONLY_RE.fullmatch(compact)
+    if date_only is not None:
+        parts = date_only.groupdict()
+        if not _valid_calendar_date(parts["y1"], parts["m1"], parts["d1"]):
+            return False
+        if parts["y2"] is None:
+            return True
+        return _valid_calendar_date(parts["y2"], parts["m2"], parts["d2"])
+
+    date_time = _DATE_TIME_RE.fullmatch(compact)
+    if date_time is not None:
+        parts = date_time.groupdict()
+        year = parts["y"]
+        month = parts["m"] or parts["m2"]
+        day = parts["d"] or parts["d2"]
+        return _valid_calendar_date(year, month, day) and _valid_clock_time(
+            parts["H"], parts["Mi"], parts["S"]
         )
-    )
+    return False
 
 
 
