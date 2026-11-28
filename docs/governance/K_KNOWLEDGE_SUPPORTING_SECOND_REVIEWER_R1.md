@@ -41,15 +41,74 @@ The result is a gate that no pull request can satisfy. On `2026-11-28` three pul
 
 ## One-time owner setup
 
-Only the repository owner can create the missing second identity. This rule does not create it, and it does not grant access.
+Only the repository owner can create the second identity and grant it access. This rule does not create it, does not grant it, and does not store its credentials.
 
-1. Choose a second identity with access to this repository: a machine account for automation, or a second human reviewer.
-2. Grant it the least access that allows review. Write access is sufficient. Administrator access is not required and not recommended.
-3. Require two-factor authentication on the identity when it is a human account.
-4. Verify the identity can actually review: open a trivial pull request and confirm it can submit an approving review that satisfies the gate.
-5. Never store that identity's credentials in this repository. Use the identity's own authentication or the platform secret store.
+### Step 1 — pick an allowed identity type
 
-Adding that identity is a permission change and needs its own authorization. It is also the only change that makes the one-approval requirement satisfiable without a bypass.
+| Type | Allowed | Use when |
+| --- | --- | --- |
+| Machine account (a dedicated bot login) | Yes. GitHub Terms B.3 permits one machine account in addition to one free personal account, used exclusively for automated tasks. | Recommended: a reviewer login that approves on request and never pushes. |
+| Second human collaborator | Yes. | A colleague who actually reads the diff. |
+| A second personal account for the same person | No. Terms B.3 permits one free personal account per person; a second one for the same human breaches it. | Do not do this. |
+| GitHub App installed on this repository | Yes, and its approval counts while it has write access to pull requests. | Prefer when you want no long-lived password or PAT. |
+| `github-actions[bot]` using `GITHUB_TOKEN` | Its review appears, but it never satisfies a required approving review. | Do not rely on it. |
+| Copilot code review approvals | Count only when an administrator explicitly enables that behaviour, and it is off by default. | Do not assume it is on. |
+
+### Step 2 — grant the minimum
+
+1. Grant the identity **write** access to this repository: Settings, Collaborators and teams, add with the `Write` role.
+2. Do not grant `Admin`. Administrator access can bypass protection, which defeats the purpose of the second reviewer.
+3. Do not add the identity to any bypass allowance in branch protection or in the `SUPER` or `SUPERBRANCH` rulesets.
+4. Machine account: give it its own email address, enable two-factor authentication, and use its own credentials. Never reuse the owner's token or login.
+5. GitHub App: install it on this repository only, with `Metadata: read`, `Contents: read` and `Pull requests: write`. Nothing else.
+6. Never commit the token. Keep it in the platform secret store or in the identity's own session.
+
+### Step 3 — verify it can actually approve, before depending on it
+
+Do this once, on a throwaway pull request, and record the result with the template below.
+
+1. Confirm the identity is visible with write access:
+
+   ```text
+   gh api repos/Loxbit/K-Knowledgeable-/collaborators --jq '.[] | "\(.login) \(.role_name)"'
+   ```
+
+   Expected: the new login with `write`. A login whose role is `read` can comment but cannot satisfy the review gate.
+
+2. Open a throwaway pull request from a scratch branch, for example one that adds `docs/verification/second-reviewer-smoke-test.md`. Confirm it is blocked:
+
+   ```text
+   gh api repos/Loxbit/K-Knowledgeable-/pulls/<number> --jq '{mergeable, mergeable_state}'
+   ```
+
+   Expected: `mergeable: true`, `mergeable_state: blocked`.
+
+3. Submit one approving review as the new identity. Using the machine account's own credential:
+
+   ```text
+   gh api -X POST repos/Loxbit/K-Knowledgeable-/pulls/<number>/reviews -f event=APPROVE -f body="Second-reviewer verification for KKS-SECOND-REVIEWER-R1"
+   ```
+
+4. Confirm the gate is now satisfied:
+
+   ```text
+   gh api graphql -f query='{repository(owner:"Loxbit",name:"K-Knowledgeable-"){pullRequest(number:<number>){reviewDecision mergeStateStatus reviews(last:5){nodes{state author{login}}}}}}'
+   ```
+
+   Expected: `reviewDecision: APPROVED` and `mergeStateStatus: CLEAN`, with the new login shown as the approving author. If the state is still `BLOCKED` or the decision still `REVIEW_REQUIRED`, the identity is not counting: check its role is `write`, that it is not the pull request author, and that the approval was not produced by `github-actions[bot]`.
+
+5. Negative controls, once, so the verification is not self-congratulating:
+   - An approving review from a login with `read` access must leave the pull request `BLOCKED`.
+   - A `github-actions[bot]` approval from a workflow using `GITHUB_TOKEN` must leave it `BLOCKED`.
+   - If either of those clears the gate, stop and fix the protection configuration before trusting the new identity.
+
+6. Merge the throwaway pull request with no bypass. If that merge requires an administrator bypass, the second reviewer is not working.
+
+7. Delete the scratch branch and the scratch file, and record the outcome with the "Record: approving review" template below.
+
+### Step 4 — know how to revoke
+
+Removing the identity from collaborators, or uninstalling the App, immediately returns the repository to the current unsatisfiable state. Record the removal with its timestamp so the gap is never silent.
 
 ## Record: approving review
 
