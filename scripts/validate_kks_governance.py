@@ -11,6 +11,7 @@ Promotes the documented governance process into executable tooling. Checks:
 6. Secret-pattern scan with placeholder guarding.
 7. Python files compile (syntax check).
 8. Public-boundary scan (PAN heuristics, private endpoints).
+9. Merge-policy parity across canonical governance surfaces.
 
 Usage:
     python3 scripts/validate_kks_governance.py
@@ -40,8 +41,11 @@ REQUIRED_GOVERNANCE_DOCS = [
     "chatgpt-connector-channel.json",
     "docs/governance/KTC_PAYMENT_THREE_SOURCE_MASTER_RULE_R1.md",
     "docs/governance/K_KNOWLEDGE_SUPPORTING_PROJECT_INHERITANCE_R1.md",
+    "docs/governance/K_KNOWLEDGE_SUPPORTING_AUTHORITY_FLOW_R1.md",
     "docs/governance/K_KNOWLEDGE_SUPPORTING_MODEL_ROUTING_R1.md",
+    "docs/governance/K_KNOWLEDGE_SUPPORTING_MODEL_CREDIT_LIMIT_R1.md",
     "docs/governance/K_KNOWLEDGE_SUPPORTING_RULE_GOVERNANCE_AGENT_R1.md",
+    "docs/security/DOPPLER_SECRET_MANAGEMENT_R1.md",
     ".github/skills/enter/SKILL.md",
 ]
 ENTER_SKILL = ".github/skills/enter/SKILL.md"
@@ -132,6 +136,30 @@ def looks_like_date_sequence(raw: str) -> bool:
     )
 
 
+
+def merge_policy_text_violations(rel_path: str, text: str) -> list[str]:
+    """Return merge-policy violations for one canonical governance surface."""
+    lower = text.lower()
+    issues: list[str] = []
+    for phrase in MERGE_POLICY_REQUIRED.get(rel_path, ()):
+        if phrase not in lower:
+            issues.append(f"merge policy: {rel_path} missing required phrase: {phrase}")
+    for phrase in MERGE_POLICY_FORBIDDEN:
+        if phrase in lower:
+            issues.append(f"merge policy: {rel_path} contains conflicting phrase: {phrase}")
+    return issues
+
+
+def merge_human_approval_violation(cfg: object) -> bool:
+    """True when connector metadata does not preserve required human approval."""
+    if not isinstance(cfg, dict):
+        return True
+    features = cfg.get("features")
+    if not isinstance(features, dict):
+        return True
+    return not is_truthy_violation(features.get("human_approval_required"))
+
+
 def check_validator_regressions(violations: list[str], findings: list[str]) -> None:
     """Guard the validator against previously confirmed false-negative/coverage bugs."""
     probe = "test instructions\n" + ("q" * 200) + "\naccount=5555444433331111"
@@ -150,8 +178,33 @@ def check_validator_regressions(violations: list[str], findings: list[str]) -> N
         if "joke-generator.py" not in python_names:
             violations.append("validator regression: root-level Python files are excluded from syntax coverage")
 
+    policy_path = "docs/governance/K_KNOWLEDGE_SUPPORTING_PROJECT_INHERITANCE_R1.md"
+    good_policy = (
+        "Every merge requires fresh, action-specific user approval immediately before the merge. "
+        "Do not use auto-merge as a substitute."
+    )
+    if merge_policy_text_violations(policy_path, good_policy):
+        violations.append("validator regression: compliant merge policy is rejected")
+
+    conflicting_policy = good_policy + " Auto-merge is allowed only for non-critical changes."
+    conflict_issues = merge_policy_text_violations(policy_path, conflicting_policy)
+    if not any("contains conflicting phrase" in issue for issue in conflict_issues):
+        violations.append("validator regression: conflicting non-critical auto-merge policy is not detected")
+
+    missing_approval_policy = "Do not use auto-merge as a substitute."
+    missing_issues = merge_policy_text_violations(policy_path, missing_approval_policy)
+    if not any("missing required phrase" in issue for issue in missing_issues):
+        violations.append("validator regression: missing fresh merge approval language is not detected")
+
+    if not merge_human_approval_violation({"features": {"human_approval_required": False}}):
+        violations.append("validator regression: human_approval_required=false is not detected")
+    if merge_human_approval_violation({"features": {"human_approval_required": True}}):
+        violations.append("validator regression: human_approval_required=true is rejected")
+
     if not any(item.startswith("validator regression:") for item in violations):
-        findings.append("validator self-checks ok: local placeholders, deduplication, root Python coverage")
+        findings.append(
+            "validator self-checks ok: local placeholders, deduplication, root Python coverage, merge policy drift"
+        )
 
 
 def check_json_parse(violations: list[str]) -> list[tuple[Path, dict]]:
@@ -278,6 +331,46 @@ REQUIRED_DOC_PHRASES = (
     "public repository",
     "does not grant authorization",
 )
+
+MERGE_POLICY_REQUIRED = {
+    "docs/governance/K_KNOWLEDGE_SUPPORTING_PROJECT_INHERITANCE_R1.md": (
+        "every merge requires fresh, action-specific user approval",
+        "do not use auto-merge as a substitute",
+    ),
+    "AGENTS.md": (
+        "every merge requires fresh, action-specific user approval",
+        "auto-merge must not bypass this gate",
+    ),
+    "activation/PROJECT_INSTRUCTIONS.md": (
+        "every merge requires fresh, action-specific user approval",
+        "auto-merge must not bypass this gate",
+    ),
+    "docs/governance/K_KNOWLEDGE_SUPPORTING_GITHUB_CONNECTOR_FAST_PATH_R1.md": (
+        "the fast path stops before merge",
+        "every merge requires fresh, action-specific user approval",
+    ),
+    ".github/copilot-instructions.md": (
+        "every merge requires fresh, action-specific user approval",
+        "auto-merge must not bypass this gate",
+    ),
+    ".github/github_instructions_knowledge-supporting.instructions.md": (
+        "every merge requires fresh, action-specific user approval",
+        "auto-merge is outside the fast path",
+    ),
+    "README.md": (
+        "obtain human review and approval before merge",
+        "is not merged automatically",
+    ),
+    "CHATGPT_CONNECTOR_GUIDE.md": (
+        "obtain human review and approval before merge",
+        "is not merged automatically",
+    ),
+}
+MERGE_POLICY_FORBIDDEN = (
+    "auto-merge is allowed only for non-critical changes",
+    "automatic merge is allowed for non-critical changes",
+)
+
 FORBIDDEN_DOC_CLAIMS = (
     "full api write permissions for autonomous processing",
     "no manual intervention required",
@@ -312,6 +405,37 @@ def check_documentation_contract(violations: list[str], findings: list[str]) -> 
     for phrase in FORBIDDEN_DOC_CLAIMS:
         if phrase.lower() in lower_readme or phrase.lower() in guide.lower():
             violations.append(f"unsafe connector claim remains: {phrase}")
+
+
+
+def check_merge_policy_parity(violations: list[str], findings: list[str]) -> None:
+    """Enforce one merge rule across Project governance and connector guidance."""
+    for rel_path, required_phrases in MERGE_POLICY_REQUIRED.items():
+        path = REPO_ROOT / rel_path
+        if not path.is_file():
+            violations.append(f"merge policy: missing required file {rel_path}")
+            continue
+        try:
+            lower = path.read_text(encoding="utf-8").lower()
+        except (OSError, UnicodeError) as e:
+            violations.append(f"merge policy: cannot read {rel_path} ({e})")
+            continue
+
+        violations.extend(merge_policy_text_violations(rel_path, lower))
+
+    cfg_path = REPO_ROOT / CONNECTOR_CONFIG
+    if cfg_path.is_file():
+        try:
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if merge_human_approval_violation(cfg):
+                violations.append(
+                    f"merge policy: {CONNECTOR_CONFIG} features.human_approval_required must stay true"
+                )
+        except (json.JSONDecodeError, OSError, UnicodeError, AttributeError) as e:
+            violations.append(f"merge policy: cannot validate {CONNECTOR_CONFIG} ({e})")
+
+    if not any(item.startswith("merge policy:") for item in violations):
+        findings.append("merge policy parity ok: every merge requires fresh action-specific approval")
 
 
 def check_workflows(violations: list[str], findings: list[str]) -> None:
@@ -422,6 +546,7 @@ def main(argv: list[str] | None = None) -> int:
     check_required_artifacts(violations)
     check_enter_skill(violations, findings)
     check_documentation_contract(violations, findings)
+    check_merge_policy_parity(violations, findings)
     check_workflows(violations, findings)
     check_secrets(violations, findings)
     check_public_boundary(violations, findings)
