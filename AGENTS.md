@@ -2,7 +2,20 @@
 
 ## Master rule
 
-Use `KKS-PROJECT-INHERITANCE-R1` as the Project bootstrap contract and `KKS-PROJECT-CHAT-UNIFIED-SCOPE-R1` as the Project-wide chat/permission inheritance rule. Use `KTC-PAYMENT-MASTER-R1` as the sanitized governance baseline for KTC payment inspection workflows.
+Use `KKS-PROJECT-INHERITANCE-R1` as the Project bootstrap contract and `KKS-PROJECT-CHAT-UNIFIED-SCOPE-R1` as the Project-wide chat/permission inheritance rule. Use `KTC-PAYMENT-MASTER-R1` as the sanitized governance baseline for KTC payment inspection workflows. Use `KKS-GITHUB-CONNECTOR-FAST-PATH-R1` as the canonical Master Rule for ChatGPT/Codex/Copilot GitHub connector process simplification, subject to its merge and security boundaries.
+
+- Merge policy: every merge requires fresh, action-specific user approval; auto-merge must not bypass this gate.
+
+## KKS Operator Quick Reference — execution and closeout
+
+Apply `KKS-OPERATOR-QUICK-REFERENCE-R1` from `docs/governance/KKS_OPERATOR_QUICK_REFERENCE_R1.md` whenever performing K Knowledge Supporting (KKS) Knowledge work, governed actions, or reporting outcomes.
+
+- At each applicable gate use `BLOCKED -> HOLD -> ESCALATE -> NO CHANGE REQUIRED -> CONTINUE`.
+- Follow the 10 gates: Define Scope, Verify Evidence, Assess Impact, Make Decision, Confirm Authorization, Confirm Readiness, Pre-Execution Gate, Execute, Verify, Report.
+- Execute only when gate=`CONTINUE`, decision=`RECOMMENDED`, authorization=`AUTHORIZED`, and readiness=`READY TO APPLY`; stricter existing fresh-approval requirements remain.
+- Keep gate, decision, authorization and readiness separate from execution/verification outcomes. `NOT RUN` is never a gate status or proof of completion.
+- `Overall completion: Yes` requires evidenced `COMPLETED` execution and `COMPLETED` verification with no controlling unresolved `BLOCKED`/`HOLD`. For no-change or read-only paths record their actual status; do not fabricate execution.
+- This rule supplements, and never supersedes, evidence/source-authority, `GAP`, public/private boundary, GitHub merge review, and Production/payment-security controls.
 
 ## Project-wide chat scope
 
@@ -11,43 +24,8 @@ Every work chat, thread, or chat box inside **K Knowledge Supporting** is a gove
 - Inherit the same Project governance, capability routing, source-authority rules, and baseline permission envelope.
 - Project-wide standing non-critical permissions may be reused across Project chats without duplicate grant when the required tool or connector is actually available.
 - A permission expressly limited to one chat, action, repository/branch, file, or execution remains limited to that scope.
-- Fresh/action-specific approval still applies where the governing rule requires it, including critical Git write/merge/delete, Production/payment/security changes, destructive operations, and permission/access changes.
+- Fresh/action-specific approval still applies where the governing rule requires it, including critical Git write/merge/delete, Production/payment/security changes, destructive operations, and per-action restrictions.
 - Do not infer technical access from logical Project membership. A chat may not automatically expose historical messages, uploads, mounted files, connector sessions, or external accounts from another chat.
-- Effective executable permission is the intersection of Project-wide user authorization, action-specific approval rules, current tool/connector availability, external permissions, branch/ruleset/check constraints, and platform safety/privacy/source-authority requirements.
+- Effective executable permission is the intersection of Project-wide user authorization, action-specific approval rules, current tool/connector availability, external permissions, branch/ruleset/required-check constraints, and source-authority limits.
 
 See `docs/governance/K_KNOWLEDGE_SUPPORTING_PROJECT_INHERITANCE_R1.md`.
-
-## Source synchronization
-
-Treat the following as synchronized operational sources by revision and provenance, not as equal authorities:
-
-1. K Knowledge Supporting Project
-2. Notion KKL Base
-3. Private GitHub Android + Knowledge Master pair
-
-The exact Production source and approved evidence retain authority according to the master source-precedence rule. Skill and agent instructions enforce the process; they do not become authoritative Production evidence themselves.
-
-## Git authorization
-
-- Project default: `KKS-AUTO-GIT-COMMIT-CRITICAL-APPROVAL-R1`.
-- Kotlin/Android RCA exception: `KKS-RCA-GIT-EXPLICIT-SCOPE-R1` — `auto Git commit = No`; commit, push, and merge require explicit authorization covering action, target repository/branch, and scope.
-- Critical operations retain fresh, single-purpose approval immediately before the critical action even when Project-wide baseline permissions exist.
-- Never use Project-wide inheritance to bypass branch protection, rulesets, required checks, external repository permissions, or Production evidence gates.
-
-## Public repository boundary
-
-This repository is public. Keep only sanitized governance, architecture, connector guidance, and pointers here. Do not add private KTC source, private specifications, credentials, payment/signing keys, private endpoints, unredacted Production logs, customer data, or confidential host configuration.
-
-## Agent review gate
-
-For Production-critical analysis:
-
-- Identify exact source and Knowledge Master revisions.
-- Verify the Android repository pins the exact Knowledge Master SHA used by the review.
-- Identify applicable specification/runtime evidence when required.
-- Trace relevant callers/callees/state/callbacks/persistence/SDK/EMV/CTLS/ISO8583/network/reversal/settlement effects.
-- Never invent missing parameter semantics.
-- Preserve conflicts and missing evidence.
-- Use `HOLD - IMPACT NOT PROVEN` whenever material Production impact cannot be proven.
-
-See `docs/governance/KTC_PAYMENT_THREE_SOURCE_MASTER_RULE_R1.md`.
