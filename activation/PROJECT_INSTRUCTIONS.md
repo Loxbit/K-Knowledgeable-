@@ -86,6 +86,7 @@ Never use chat recency or latest-file-wins as Production authority. Resolve the 
 ## Canonical references
 
 - `docs/governance/K_KNOWLEDGE_SUPPORTING_PROJECT_INHERITANCE_R1.md`
+- `docs/governance/K_KNOWLEDGE_SUPPORTING_SECOND_REVIEWER_R1.md`
 - `docs/governance/K_KNOWLEDGE_SUPPORTING_AUTHORITY_FLOW_R1.md`
 - `docs/governance/K_KNOWLEDGE_SUPPORTING_CAPABILITY_REGISTRY_R1.md`
 - `docs/governance/K_KNOWLEDGE_SUPPORTING_MODEL_ROUTING_R1.md`

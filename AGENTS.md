@@ -29,3 +29,4 @@ Every work chat, thread, or chat box inside **K Knowledge Supporting** is a gove
 - Effective executable permission is the intersection of Project-wide user authorization, action-specific approval rules, current tool/connector availability, external permissions, branch/ruleset/required-check constraints, and source-authority limits.
 
 See `docs/governance/K_KNOWLEDGE_SUPPORTING_PROJECT_INHERITANCE_R1.md`.
+Merges also follow `docs/governance/K_KNOWLEDGE_SUPPORTING_SECOND_REVIEWER_R1.md`: the approving review must come from an identity other than the pull request author.
